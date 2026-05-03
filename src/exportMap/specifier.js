@@ -1,4 +1,4 @@
-export default function processSpecifier(specifier, astNode, exportMap, namespace) {
+export default function processSpecifier(specifier, astNode, exportMap, namespace, declarationDocs, exportDoc) {
   const nsource = astNode.source && astNode.source.value;
   const exportMeta = {};
   let local;
@@ -18,7 +18,12 @@ export default function processSpecifier(specifier, astNode, exportMap, namespac
       return;
     case 'ExportSpecifier':
       if (!astNode.source) {
-        exportMap.namespace.set(specifier.exported.name || specifier.exported.value, namespace.add(exportMeta, specifier.local));
+        const localName = specifier.local.name;
+        const meta = {};
+        const declDoc = declarationDocs.get(localName);
+        if (declDoc) { meta.doc = declDoc.doc; }
+        if (exportDoc && exportDoc.doc) { meta.doc = exportDoc.doc; }
+        exportMap.namespace.set(specifier.exported.name || specifier.exported.value, namespace.add(meta, specifier.local));
         return;
       }
     // else falls through

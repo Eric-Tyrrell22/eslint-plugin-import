@@ -27,6 +27,9 @@ ruleTester.run('no-deprecated', rule, {
       settings: { 'import/docstyle': ['tomdoc'] },
     }),
 
+    // export-level doc overrides declaration-level deprecated
+    test({ code: "import OldButton from './jsdoc-both-comments'" }),
+
     // naked namespace is fine
     test({ code: "import * as depd from './deprecated'" }),
     test({ code: "import * as depd from './deprecated'; console.log(depd.fine())" }),
@@ -128,6 +131,22 @@ ruleTester.run('no-deprecated', rule, {
       errors: [
         { type: 'ImportSpecifier', message: 'Deprecated: please stop sending/handling this action type.' },
         { type: 'Identifier', message: 'Deprecated: please stop sending/handling this action type.' },
+      ],
+    }),
+
+    // deprecated on export wins even when declaration also has jsdoc
+    test({
+      code: "import Button from './deprecated-export-overrides-decl'",
+      errors: [
+        { type: 'ImportDefaultSpecifier', message: 'Deprecated: Use NewButton instead' },
+      ],
+    }),
+
+    // deprecated via declaration, exported separately
+    test({
+      code: "import Button from './deprecated-default-indirect'",
+      errors: [
+        { type: 'ImportDefaultSpecifier', message: 'Deprecated: Use the new one' },
       ],
     }),
 

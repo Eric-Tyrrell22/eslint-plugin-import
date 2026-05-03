@@ -44,6 +44,38 @@ export default class ImportExportVisitorBuilder {
     docstyle.forEach((style) => {
       this.docStyleParsers[style] = availableDocStyleParsers[style];
     });
+    this.declarationDocs = this.buildDeclarationDocs(ast);
+  }
+
+  buildDeclarationDocs(ast) {
+    const docs = new Map();
+    const declTypes = new Set([
+      'VariableDeclaration',
+      'FunctionDeclaration',
+      'ClassDeclaration',
+      'TypeAlias',
+      'InterfaceDeclaration',
+      'DeclareFunction',
+      'TSDeclareFunction',
+      'TSEnumDeclaration',
+      'TSTypeAliasDeclaration',
+      'TSInterfaceDeclaration',
+      'TSAbstractClassDeclaration',
+      'TSModuleDeclaration',
+    ]);
+    ast.body.forEach((node) => {
+      if (!declTypes.has(node.type)) { return; }
+      const doc = captureDoc(this.source, this.docStyleParsers, node);
+      if (!doc.doc) { return; }
+      if (node.type === 'VariableDeclaration') {
+        node.declarations.forEach((d) => {
+          recursivePatternCapture(d.id, (id) => docs.set(id.name, doc));
+        });
+      } else if (node.id) {
+        docs.set(node.id.name, doc);
+      }
+    });
+    return docs;
   }
 
   build(astNode) {
@@ -51,6 +83,10 @@ export default class ImportExportVisitorBuilder {
       ExportDefaultDeclaration() {
         const exportMeta = captureDoc(this.source, this.docStyleParsers, astNode);
         if (astNode.declaration.type === 'Identifier') {
+          const localName = astNode.declaration.name;
+          if (!exportMeta.doc && this.declarationDocs.has(localName)) {
+            Object.assign(exportMeta, this.declarationDocs.get(localName));
+          }
           this.namespace.add(exportMeta, astNode.declaration);
         }
         this.exportMap.namespace.set('default', exportMeta);
@@ -99,7 +135,8 @@ export default class ImportExportVisitorBuilder {
             default:
           }
         }
-        astNode.specifiers.forEach((s) => processSpecifier(s, astNode, this.exportMap, this.namespace));
+        const exportDoc = captureDoc(this.source, this.docStyleParsers, astNode);
+        astNode.specifiers.forEach((s) => processSpecifier(s, astNode, this.exportMap, this.namespace, this.declarationDocs, exportDoc));
       },
       TSExportAssignment: () => this.typeScriptExport(astNode),
       ...this.isEsModuleInteropTrue && { TSNamespaceExportDeclaration: () => this.typeScriptExport(astNode) },
